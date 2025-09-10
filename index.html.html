@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hydropower Flashcards — Grade 9 SMBP</title>
+<style>
+  :root{
+    --ink:#0f172a; --bg:#f8fafc; --panel:#ffffff; --brand:#1e88e5; --accent:#f59e0b; --ok:#22c55e; --bad:#ef4444;
+    --r:16px; --shadow:0 8px 24px rgba(0,0,0,.08);
+  }
+  html,body{height:100%}
+  body{margin:0; font-family:"Inter",system-ui,Segoe UI,Arial,sans-serif; background:linear-gradient(180deg,#eef2ff 0%, #fff 60%, #eef2ff 100%); color:var(--ink)}
+  .wrap{max-width:900px; margin:24px auto; padding:16px}
+  header{background:var(--panel); border-radius:var(--r); padding:16px 18px; box-shadow:var(--shadow); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap}
+  header .title{font-weight:800; font-size:20px}
+  .bar{height:10px; background:#e5e7eb; border-radius:999px; overflow:hidden}
+  .bar>span{display:block; height:100%; width:0%; background:linear-gradient(90deg,#22c55e,#1e88e5)}
+  .card{background:var(--panel); border-radius:var(--r); box-shadow:var(--shadow); padding:18px; margin-top:14px}
+  .q{font-size:20px; font-weight:700; margin:6px 0 10px}
+  .choices{display:grid; gap:10px}
+  .opt{display:flex; align-items:center; gap:10px; border:1px solid #e5e7eb; border-radius:12px; padding:10px 12px; cursor:pointer; transition:all .15s ease}
+  .opt:hover{background:#f8fafc}
+  .opt input{transform:scale(1.15)}
+  .hint{font-size:14px; color:#334155; display:none; margin-top:8px}
+  .badge{display:inline-block; background:#eef2ff; color:#1f3a8a; padding:4px 8px; border-radius:999px; font-size:12px}
+  .actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px}
+  .btn{border:none; padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:700; color:#fff; background:var(--brand)}
+  .btn.ghost{background:#fff; color:#111; border:1px solid #e5e7eb}
+  .btn.ok{background:var(--ok)} .btn.bad{background:var(--bad)} .btn.warn{background:var(--accent); color:#111}
+  .score{display:flex; align-items:center; gap:10px; font-weight:700}
+  .emoji{font-size:28px}
+  footer{margin-top:18px; text-align:center; font-size:12px; color:#64748b}
+  .result{margin-top:8px; font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">Hydropower Flashcards — Grade 9 (SMBP 3.4)</div>
+    <div class="score"><span id="emo" class="emoji">🙂</span> <span id="scoreTxt">0 / 10</span> <span class="badge" id="pctTxt">0%</span></div>
+  </header>
+
+  <div class="card">
+    <div class="bar"><span id="prog"></span></div>
+    <div style="margin-top:8px"><span class="badge" id="qBadge">Q 1 / 10</span></div>
+    <div class="q" id="qText">Question text</div>
+    <div id="choices" class="choices"></div>
+    <div id="hintBox" class="hint"></div>
+    <div class="result" id="result"></div>
+    <div class="actions">
+      <button class="btn ghost" id="btnHint">Hint</button>
+      <button class="btn" id="btnCheck">Check</button>
+      <button class="btn ok" id="btnNext">Next ▶</button>
+      <button class="btn warn" id="btnRestart" title="Restart the quiz">Restart</button>
+    </div>
+  </div>
+
+  <footer>Teacher: MD Showket Hasan • Chapter 3: Hydropower • Tip: Use with projector or student phones.</footer>
+</div>
+
+<script>
+const cards = [
+  {q:"In P=ηρgQH, what does Q stand for?", choices:["Flow rate (m³/s)","Head (m)","Gravity (m/s²)","Efficiency"], a:0, hint:"How much water passes each second"},
+  {q:"Symbol H stands for...", choices:["Net head (m)","Water density","Generator speed","Pipe length"], a:0, hint:"Vertical drop available to the turbine"},
+  {q:"Typical value of ρ for fresh water?", choices:["100 kg/m³","1000 kg/m³","9800 kg/m³","9.81 kg/m³"], a:1, hint:"Think about 1 m³ of water"},
+  {q:"g is approximately...", choices:["9.81 m/s²","9.81 m/s","981 m/s²","9.81 N"], a:0, hint:"Acceleration due to gravity"},
+  {q:"If you double Q and keep H same, P becomes...", choices:["Half","Same","Double","Zero"], a:2, hint:"P ∝ Q × H"},
+  {q:"Energy (kWh) equals...", choices:["Power (kW) × time (h)","Power (W) × time (s)","Head × flow","Mass × g"], a:0, hint:"kW times hours"},
+  {q:"Capacity factor equals...", choices:["Actual energy / Max possible energy","Rated power / energy","ηρg","Q/H"], a:0, hint:"How fully a plant is used over a year"},
+  {q:"Net head H_net equals...", choices:["H_gross - losses","H_gross + losses","Q × v","ρ × g"], a:0, hint:"Friction in pipes reduces head"},
+  {q:"Convert 2,500 L/s to m³/s:", choices:["0.25","2.5","25","2500"], a:1, hint:"1000 L = 1 m³"},
+  {q:"Q from channel 5 m wide, 2 m deep, v=1.5 m/s:", choices:["7.5 m³/s","10 m³/s","15 m³/s","1.5 m³/s"], a:2, hint:"Q = area × velocity"}
+];
+
+let i = 0, selected = null, correct = 0;
+const qBadge = document.getElementById('qBadge');
+const qText = document.getElementById('qText');
+const choicesBox = document.getElementById('choices');
+const hintBox = document.getElementById('hintBox');
+const resultBox = document.getElementById('result');
+const prog = document.getElementById('prog');
+const scoreTxt = document.getElementById('scoreTxt');
+const pctTxt = document.getElementById('pctTxt');
+const emo = document.getElementById('emo');
+
+function render(){
+  const c = cards[i];
+  qBadge.textContent = `Q ${i+1} / ${cards.length}`;
+  qText.textContent = c.q;
+  hintBox.style.display = 'none';
+  hintBox.textContent = c.hint;
+  resultBox.textContent='';
+  prog.style.width = `${(i)/cards.length*100}%`;
+  selected = null;
+  choicesBox.innerHTML = '';
+  c.choices.forEach((t,idx)=>{
+    const label = document.createElement('label');
+    label.className = 'opt';
+    label.innerHTML = `<input type="radio" name="opt"> ${t}`;
+    label.onclick = () => { selected = idx; };
+    choicesBox.appendChild(label);
+  });
+}
+
+function mood(p){
+  if(p>=90) return '🌟😃';
+  if(p>=70) return '🙂👍';
+  if(p>=50) return '😐📘';
+  return '😕💪';
+}
+
+document.getElementById('btnHint').onclick = ()=>{
+  hintBox.style.display = (hintBox.style.display==='none'?'block':'none');
+};
+document.getElementById('btnCheck').onclick = ()=>{
+  if(selected===null){ alert('Choose an answer first.'); return; }
+  const isRight = selected===cards[i].a;
+  resultBox.style.color = isRight ? '#16a34a' : '#b91c1c';
+  resultBox.textContent = isRight ? 'Correct! ✔' : `Not quite. Correct answer: ${cards[i].choices[cards[i].a]}`;
+  if(isRight) correct++;
+  const pct = Math.round(correct/(i+1)*100);
+  scoreTxt.textContent = `${correct} / ${i+1}`;
+  pctTxt.textContent = `${pct}%`;
+  emo.textContent = mood(pct);
+};
+document.getElementById('btnNext').onclick = ()=>{
+  if(i < cards.length-1){ i++; render(); }
+  else{
+    prog.style.width = '100%';
+    resultBox.style.color = '#111';
+    const pct = Math.round(correct/cards.length*100);
+    resultBox.innerHTML = `Finished! Score: <b>${correct} / ${cards.length}</b> (${pct}%).`;
+    emo.textContent = mood(pct);
+  }
+};
+document.getElementById('btnRestart').onclick = ()=>{
+  i=0; correct=0; selected=null; scoreTxt.textContent='0 / 10'; pctTxt.textContent='0%'; emo.textContent='🙂'; render();
+};
+
+render();
+</script>
+</body>
+</html>
